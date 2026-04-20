@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Support Quality Dashboard</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Support Quality Dashboard</p>
+          <h1>Browser-only QA, CSAT, CX, and RCA dashboard</h1>
+          <p class="hero-copy">
+            Upload your source files into this browser session, process them locally in memory,
+            and review only complete records where QA, CSAT, and CX all exist together.
+          </p>
+        </div>
+        <div class="hero-meta">
+          <div class="meta-card">
+            <span class="meta-label">Processing</span>
+            <strong>Client side only</strong>
+            <span>No server fetch, sync, or remote storage</span>
+          </div>
+          <div class="meta-card">
+            <span class="meta-label">Hosting</span>
+            <strong>Static safe</strong>
+            <span>Ship HTML, CSS, and JS only</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="summary-strip">
+        <div class="summary-item">
+          <span class="summary-label">Join rule</span>
+          <strong>Only QA + CSAT + CX complete matches</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Join key</span>
+          <strong>`Ticket ID` matched to `Conversation ID`</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Privacy</span>
+          <strong>Customer and agent names masked in UI</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Intercom</span>
+          <strong>Generated from conversation ID</strong>
+        </div>
+      </section>
+
+      <section class="panel upload-panel">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Upload</p>
+            <h2>Load files into this browser session</h2>
+          </div>
+          <p class="panel-note">Nothing is uploaded to a server. Files stay in browser memory only.</p>
+        </div>
+
+        <div class="upload-grid">
+          <label class="upload-field">
+            <span>Optional JSON import</span>
+            <input id="importJson" type="file" accept=".json,application/json" />
+            <small>Optional sanitized session import. If supplied, CSV uploads are skipped.</small>
+          </label>
+          <label class="upload-field">
+            <span>`qa.csv`</span>
+            <input id="qaFile" type="file" accept=".csv,text/csv" />
+            <small>Required. Uses `Ticket ID`, `Date`, and `QA Score`.</small>
+          </label>
+          <label class="upload-field">
+            <span>`csat.csv`</span>
+            <input id="csatFile" type="file" accept=".csv,text/csv" />
+            <small>Required. Uses `Conversation ID` and `Conversation rating`.</small>
+          </label>
+          <label class="upload-field">
+            <span>`cx.csv`</span>
+            <input id="cxFile" type="file" accept=".csv,text/csv" />
+            <small>Required. Uses `Conversation ID`, `CX Score rating`, and CX text.</small>
+          </label>
+          <label class="upload-field">
+            <span>`dashboard_reference.csv`</span>
+            <input id="referenceFile" type="file" accept=".csv,text/csv" />
+            <small>Recommended. Adds RCA, pattern, meaning, action, and comments.</small>
+          </label>
+        </div>
+
+        <div class="callout">
+          <strong>Runtime rule</strong>
+          <span>
+            Combined KPIs, charts, issue counts, and drill-downs include only records where the
+            same ID exists in QA, CSAT, and CX. Partial matches are excluded entirely.
+          </span>
+        </div>
+
+        <div class="filter-actions">
+          <button id="processUploads" class="primary-button" type="button">Process files locally</button>
+          <button id="clearSession" class="ghost-button" type="button">Clear session</button>
+          <button id="exportJson" class="ghost-button" type="button" disabled>Export sanitized JSON</button>
+        </div>
+
+        <div class="status-panel">
+          <p id="uploadStatus" class="status-text"></p>
+          <div id="uploadErrors" class="status-errors"></div>
+        </div>
+      </section>
+
+      <section id="emptyState" class="panel empty-panel">
+        <p class="eyebrow">Ready</p>
+        <h2>Upload files to start</h2>
+        <p class="panel-note">
+          For local testing, upload `data/qa.csv`, `data/csat.csv`, `data/cx.csv`, and optionally
+          `data/dashboard_reference.csv`. The dashboard appears after local processing completes.
+        </p>
+      </section>
+
+      <div id="dashboardShell" hidden>
+        <section class="filters-panel">
+          <div class="filters-grid">
+            <label>
+              <span>Start date</span>
+              <input id="startDate" type="date" />
+            </label>
+            <label>
+              <span>End date</span>
+              <input id="endDate" type="date" />
+            </label>
+            <label>
+              <span>Issue / RCA category</span>
+              <select id="issueFilter"></select>
+            </label>
+            <label>
+              <span>Search</span>
+              <input id="searchInput" type="search" placeholder="Ticket ID, RCA notes, CX explanation" />
+            </label>
+          </div>
+          <div class="filter-actions">
+            <button id="annotatedOnlyToggle" class="ghost-button" type="button">Reference RCA only: Off</button>
+            <button id="resetFilters" class="ghost-button" type="button">Reset filters</button>
+          </div>
+        </section>
+
+        <section class="kpi-grid" id="kpiGrid"></section>
+
+        <section class="dashboard-grid">
+          <article class="panel panel-wide">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Trend</p>
+                <h2>Complete reviewed tickets by day</h2>
+              </div>
+              <p class="panel-note">Bars show complete-record volume and the share with any low signal.</p>
+            </div>
+            <div id="trendChart" class="trend-chart"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Score mix</p>
+                <h2>Bucket distribution</h2>
+              </div>
+            </div>
+            <div id="distributionChart" class="distribution-chart"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Focus areas</p>
+                <h2>Top RCA categories</h2>
+              </div>
+              <p class="panel-note">Counts are clickable and open the in-session detail view.</p>
+            </div>
+            <div id="rcaTable"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Signal overlap</p>
+                <h2>QA, CSAT, and CX pattern view</h2>
+              </div>
+              <p class="panel-note">Highlights where low performance clusters across the three metrics.</p>
+            </div>
+            <div id="patternGrid" class="pattern-grid"></div>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Ticket list</p>
+              <h2>Filtered complete ticket details</h2>
+            </div>
+            <div class="panel-meta">
+              <div class="meta-chip">
+                <span class="meta-label">Coverage</span>
+                <strong id="coverageValue">-</strong>
+                <span id="coverageHint">-</span>
+              </div>
+              <div class="meta-chip">
+                <span class="meta-label">Updated</span>
+                <strong id="updatedValue">-</strong>
+                <span id="rangeValue">-</span>
+              </div>
+            </div>
+          </div>
+          <p id="resultsCount" class="panel-note">-</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Ticket</th>
+                  <th>User</th>
+                  <th>Agent</th>
+                  <th>QA</th>
+                  <th>CSAT</th>
+                  <th>CX</th>
+                  <th>RCA</th>
+                  <th>Intercom</th>
+                </tr>
+              </thead>
+              <tbody id="ticketTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="detailPanel" class="panel detail-panel" hidden>
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Drill-down</p>
+              <h2 id="detailTitle">Issue detail</h2>
+              <p id="detailSubtitle" class="panel-note">-</p>
+            </div>
+            <button id="closeDetail" class="ghost-button" type="button">Close detail view</button>
+          </div>
+          <div id="detailKpis" class="mini-kpi-grid"></div>
+          <div id="detailCards" class="details-grid"></div>
+        </section>
+      </div>
+    </div>
+
+    <script src="./config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+  </html>
